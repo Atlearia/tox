@@ -2253,7 +2253,8 @@ Python run
     the package without the package, such as coverage combining, documentation building, or linting. For projects with
     static :pep:`621` metadata in ``pyproject.toml``, dependencies are read directly without creating a packaging
     environment. For dynamic dependencies or non-PEP-621 projects, the packaging environment is used to extract
-    metadata.
+    metadata. Removing the last package dependency recreates the environment on the next run, just like removing one
+    of several dependencies.
 
     When ``sdist-wheel`` is selected, tox first builds a source distribution and then builds a wheel from that sdist
     (rather than directly from the source tree). This is useful for verifying that the sdist is complete and that the

@@ -934,6 +934,21 @@ def test_deps_only_install(
     assert install_calls(files) == [("py", run_id, [*pip_install, *packages]) for run_id, packages in installs]
 
 
+def test_deps_only_recreates_after_removing_last_dependency(tox_project: ToxProjectCreator) -> None:
+    metadata = '[project]\nname = "demo"\nversion = "1.0"\n'
+    project = tox_project({
+        "tox.toml": '[env_run_base]\npackage = "deps-only"\n',
+        "pyproject.toml": f'{metadata}dependencies = ["example-package"]\n',
+    })
+    project.patch_execute(lambda request: 0 if "install" in request.run_id else None)
+    project.run("r", "-e", "py").assert_success()
+
+    (project.path / "pyproject.toml").write_text(f"{metadata}dependencies = []\n", encoding="utf-8")
+    result = project.run("r", "-e", "py")
+    result.assert_success()
+    assert "recreate env because dependencies removed: example-package" in result.out
+
+
 def test_deps_only_uses_pkg_env_package_root(tox_project: ToxProjectCreator, pip_install: list[str]) -> None:
     project = tox_project({
         "tox.ini": "[testenv]\npackage=deps-only\n[testenv:.pkg]\npackage_root={tox_root}/service",

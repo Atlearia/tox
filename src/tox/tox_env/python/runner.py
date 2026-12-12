@@ -179,7 +179,7 @@ class PythonRun(Python, RunToxEnv, ABC):
         if (deps := resolve_extras_static(package_env.conf.get("package_root", Path), extras)) is None:
             with package_env.display_context(self._has_display_suspended):
                 deps = package_env.load_deps_for_env(self.conf)
-        if deps and not self.options.package_only:
+        if not self.options.package_only and (deps or self.cache.has(PythonRun.__name__, "package_deps")):
             self._install(deps, PythonRun.__name__, "package_deps")
 
     @override
