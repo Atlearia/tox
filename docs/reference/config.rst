@@ -758,7 +758,8 @@ the top level of ``tox.toml``. Placing these options in an environment section (
     :default: <empty dictionary>
     :version_added: 4.0
 
-    A mapping of label names to environments it applies too. For example:
+    A mapping of label names to environments. An environment listed only here can be selected by name with
+    ``-e`` or as part of ``-e ALL``. Adding it to a label does not add it to the default ``env_list``. For example:
 
      .. tab:: TOML
 

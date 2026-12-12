@@ -47,7 +47,7 @@ from tox.util.typing_compat import override
 
 if TYPE_CHECKING:
     from argparse import Action, ArgumentParser, Namespace
-    from collections.abc import Callable, Iterable, Iterator, Sequence
+    from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
     from pathlib import Path
     from typing import Self
 
@@ -403,29 +403,29 @@ class EnvSelector:
                 # The provisioned tox may support configuration that this version does not.
                 return
         env_list, everything_active = self._state.conf.core.get("env_list", EnvList), False
+        label_envs = dict.fromkeys(
+            chain.from_iterable(self._state.conf.core.get("labels", dict[str, EnvList]).values())
+        )
         if self._cli_envs is None or self._cli_envs.is_default_list:
             yield env_list, True
         elif self._cli_envs.is_all:
             everything_active = True
         else:
-            self._ensure_envs_valid()
+            self._ensure_envs_valid(label_envs)
             yield self._cli_envs, True
         yield self._state.conf, everything_active
-        label_envs = dict.fromkeys(
-            chain.from_iterable(self._state.conf.core.get("labels", dict[str, EnvList]).values())
-        )
         if label_envs:
-            yield label_envs.keys(), False
+            yield label_envs.keys(), everything_active
 
     @property
     def _cli_envs(self) -> CliEnv | None:
         return getattr(self._state.conf.options, "env", None)
 
-    def _ensure_envs_valid(self) -> None:
+    def _ensure_envs_valid(self, label_envs: Collection[str]) -> None:
         factors = self._combinable_factors()
         invalid_envs: dict[str, str | None] = {}
         for env in self._cli_envs or []:
-            if env.startswith(".pkg_external") or env in factors.known_envs:
+            if env.startswith(".pkg_external") or env in factors.known_envs or env in label_envs:
                 continue
             # an empty factor (py310-, py310--lint) is a stray dash, so suggest from the name without it
             stripped = "-".join(filter(None, env.split("-")))

@@ -132,6 +132,23 @@ def test_label_core_can_define(tox_project: ToxProjectCreator) -> None:
     outcome.assert_out_err("py\npy310\npy39\nflake8\ntype\n", "")
 
 
+@pytest.mark.parametrize(
+    ("selection", "expected"),
+    [
+        pytest.param("ALL", ["unit", "lint", "docs"], id="all"),
+        pytest.param("lint", ["lint"], id="explicit"),
+    ],
+)
+def test_select_env_defined_by_core_label(tox_project: ToxProjectCreator, selection: str, expected: list[str]) -> None:
+    project = tox_project({"tox.toml": 'env_list = ["unit"]\nlabels = { checks = ["lint", "docs"] }'})
+
+    outcome = project.run("c", "-e", selection, "-k", "env_name")
+
+    outcome.assert_success()
+    names = [line.removeprefix("env_name = ") for line in outcome.out.splitlines() if line.startswith("env_name = ")]
+    assert names == expected
+
+
 def test_label_core_select(tox_project: ToxProjectCreator) -> None:
     ini = """
         [tox]
