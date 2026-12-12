@@ -581,13 +581,6 @@ def _handle_one_run_done(
     success = result.code == Outcome.OK
     spinner.update_spinner(result, success)
     tox_env = cast("RunToxEnv", state.envs[result.name])
-    if tox_env.journal:  # add overall journal entry
-        tox_env.journal["result"] = {
-            "success": success,
-            "exit_code": result.code,
-            "duration": result.duration,
-            "skipped": result.skipped,
-        }
     if live is False and state.conf.options.parallel_live is False:  # teardown background run
         out_err = tox_env.close_and_read_out_err()  # sync writes from buffer to stdout/stderr
         pkg_out_err_list = []
@@ -617,14 +610,21 @@ def _finalize_run(
 ) -> tuple[int, OSError | None]:
     ordered_results = _order_results(state, results, to_run_list)
     journal_error: OSError | None = None
+    journal = state._journal  # ruff:ignore[private-member-access]  # session journal
     try:
         if (result_json := state.conf.options.result_json) is not None:
             # a run that skips every environment has not created the work directory yet
             ensure_private_work_dir(Path(result_json), state.conf.core["work_dir"])
-        write_journal(
-            result_json,
-            state._journal,  # ruff:ignore[private-member-access]  # session journal
-        )
+            # Environments skipped before scheduling never reach _handle_one_run_done.
+            for result in ordered_results:
+                if not result.unavailable:
+                    journal.get_env_journal(result.name)["result"] = {
+                        "success": result.code == Outcome.OK,
+                        "exit_code": result.code,
+                        "duration": result.duration,
+                        "skipped": result.skipped,
+                    }
+        write_journal(result_json, journal)
     except OSError as exception:
         journal_error = exception
     report_finished = False

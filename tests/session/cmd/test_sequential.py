@@ -712,10 +712,15 @@ def test_missing_command_success_if_ignored(tox_project: ToxProjectCreator) -> N
 def test_fail_fast_skips_remaining_envs(
     tox_project: ToxProjectCreator, tox_toml: str, run_args: list[str], present: list[str]
 ) -> None:
-    result = tox_project({"tox.toml": tox_toml}).run(*run_args)
+    project = tox_project({"tox.toml": tox_toml})
+    result = project.run(*run_args, "--result-json", "out.json")
     assert result.code != 0
     assert [env for env in present if env in result.out] == present
     assert "SKIP" in result.out
+    envs = json.loads((project.path / "out.json").read_text(encoding="utf-8"))["testenvs"]
+    assert envs["env2"]["result"]["exit_code"] == 1
+    skipped = envs["env3"]["result"]
+    assert skipped == {"success": False, "exit_code": -2, "duration": skipped["duration"], "skipped": True}
 
 
 def test_fail_fast_respects_ignore_outcome(tox_project: ToxProjectCreator) -> None:
@@ -967,16 +972,20 @@ def test_unexpected_run_error_reports_internal_error(tox_project: ToxProjectCrea
 def test_result_json_marks_skipped(tox_project: ToxProjectCreator) -> None:
     # A consumer of the JSON report can tell a skipped environment from a passing one.
     toml = dedent("""\
-        env_list = ["a", "b"]
+        env_list = ["a", "b", "unavailable"]
         [env_run_base]
         package = "skip"
         [env.a]
         platform = "nonexistent"
+        [env.unavailable]
+        runner = "nonexistent-runner"
     """)
     project = tox_project({"tox.toml": toml})
 
     project.run("r", "--result-json", "out.json").assert_success()
-    result = json.loads((project.path / "out.json").read_text())["testenvs"]["a"]["result"]
+    envs = json.loads((project.path / "out.json").read_text(encoding="utf-8"))["testenvs"]
+    assert "unavailable" not in envs
+    result = envs["a"]["result"]
     assert result == {"success": True, "exit_code": 0, "duration": result["duration"], "skipped": True}
 
 
